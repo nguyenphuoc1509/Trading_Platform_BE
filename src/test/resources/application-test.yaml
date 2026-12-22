@@ -25,3 +25,8 @@ jwt:
 
 coingecko:
   base-url: https://api.coingecko.com/api/v3
+
+# Tests must not depend on live market data
+binance:
+  stream:
+    enabled: false

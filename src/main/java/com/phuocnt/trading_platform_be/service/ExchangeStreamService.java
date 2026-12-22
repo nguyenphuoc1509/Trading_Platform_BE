@@ -62,6 +62,10 @@ public class ExchangeStreamService implements ApplicationRunner {
             Map.entry("MATICUSDT", "Polygon")
     );
 
+    // Every interval the chart offers
+    public static final List<String> KLINE_INTERVALS =
+            List.of("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w");
+
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     private final ScheduledExecutorService scheduler =
@@ -119,7 +123,10 @@ public class ExchangeStreamService implements ApplicationRunner {
                 .stream()
                 .map(symbol -> {
                     String s = symbol.toLowerCase();
-                    return s + "@ticker/" + s + "@kline_1m";
+                    String klines = KLINE_INTERVALS.stream()
+                            .map(interval -> s + "@kline_" + interval)
+                            .collect(Collectors.joining("/"));
+                    return s + "@ticker/" + klines;
                 })
                 .collect(Collectors.toList());
 

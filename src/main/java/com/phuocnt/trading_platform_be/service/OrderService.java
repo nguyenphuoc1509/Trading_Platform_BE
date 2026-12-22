@@ -17,7 +17,7 @@ public interface OrderService {
     Order cancelOrder(User user, Long orderId);
 
     // get orders history
-    List<Order> getOrdersByUser(User user);
+    List<Order> getOrdersByUser(User user, int page, int size);
 
     // get limit orders
     List<Order> getPendingOrders(User user);

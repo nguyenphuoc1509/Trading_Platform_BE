@@ -3,6 +3,8 @@ package com.phuocnt.trading_platform_be.service.impl;
 import com.phuocnt.trading_platform_be.entity.TwoFactorAuth;
 import com.phuocnt.trading_platform_be.entity.User;
 import com.phuocnt.trading_platform_be.enums.VerificationType;
+import com.phuocnt.trading_platform_be.exception.BadRequestException;
+import com.phuocnt.trading_platform_be.exception.NotFoundException;
 import com.phuocnt.trading_platform_be.repository.UserRepository;
 import com.phuocnt.trading_platform_be.security.JwtService;
 import com.phuocnt.trading_platform_be.service.UserService;
@@ -26,14 +28,14 @@ public class UserServiceImpl implements UserService {
     @Override
     public User findByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BadRequestException("User not found"));
     }
 
     @Override
     public Optional<User> findById(Long userId) {
         Optional<User> user = userRepository.findById(userId);
         if (user.isEmpty()) {
-            throw new RuntimeException("User not found");
+            throw new NotFoundException("User not found");
         }
         return user;
     }

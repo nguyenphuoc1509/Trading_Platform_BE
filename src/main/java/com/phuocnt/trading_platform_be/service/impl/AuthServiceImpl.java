@@ -4,6 +4,7 @@ import com.phuocnt.trading_platform_be.dto.request.RegisterRequest;
 import com.phuocnt.trading_platform_be.dto.response.AuthResponse;
 import com.phuocnt.trading_platform_be.entity.*;
 import com.phuocnt.trading_platform_be.enums.RoleCode;
+import com.phuocnt.trading_platform_be.exception.BadRequestException;
 import com.phuocnt.trading_platform_be.exception.ConflictException;
 import com.phuocnt.trading_platform_be.repository.*;
 import com.phuocnt.trading_platform_be.security.JwtService;
@@ -50,14 +51,8 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(newUser);
 
-        String roles = savedUser.getRoles().stream()
-                .map(role -> role.getCode().name())
-                .collect(Collectors.joining(","));
-
-        String token = jwtService.generateToken(savedUser.getEmail(), roles);
-
         AuthResponse res = new AuthResponse();
-        res.setAccessToken(token);
+        res.setAccessToken(createToken(savedUser));
         res.setStatus(true);
         res.setMessage("Signup successful");
         return res;
@@ -65,38 +60,25 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse login(String email, String password) throws MessagingException {
+        // Same message for both cases, so the reply does not reveal which emails exist
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .filter(found -> passwordEncoder.matches(password, found.getPassword()))
+                .orElseThrow(() -> new BadRequestException("Email or password is incorrect"));
 
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("Password is incorrect");
-        }
+        if (user.getTwoFactorAuth() != null && user.getTwoFactorAuth().isEnabled()) {
+            String otp = OtpUtils.generateOtp();
+            TwoFactorOTP newOtp = twoFactorOTPService.createTwoFactorOTP(user, otp);
+            emailService.senVerificationOtpEmail(user.getEmail(), otp);
 
-        String roles = user.getRoles().stream()
-                .map(role -> role.getCode().name())
-                .collect(Collectors.joining(","));
-
-        String token = jwtService.generateToken(email, roles);
-
-        if (user.getTwoFactorAuth().isEnabled()) {
             AuthResponse res = new AuthResponse();
             res.setMessage("Two factor auth is enabled");
             res.setTwoFactorAuthEnabled(true);
-
-            String otp = OtpUtils.generateOtp();
-            TwoFactorOTP oldOtp = twoFactorOTPService.findByUserId(user.getId());
-            if (oldOtp != null) {
-                twoFactorOTPService.deleteTwoFactorOTP(oldOtp);
-            }
-            TwoFactorOTP newOtp = twoFactorOTPService.createTwoFactorOTP(user, otp, token);
-            emailService.senVerificationOtpEmail(user.getEmail(), otp);
-
             res.setSession(newOtp.getId());
             return res;
         }
 
         AuthResponse res = new AuthResponse();
-        res.setAccessToken(token);
+        res.setAccessToken(createToken(user));
         res.setStatus(true);
         res.setMessage("Login successful");
         return res;
@@ -107,19 +89,24 @@ public class AuthServiceImpl implements AuthService {
         TwoFactorOTP twoFactorOTP = twoFactorOTPService.findById(id);
 
         if (twoFactorOTP == null) {
-            throw new RuntimeException("Invalid session");
+            throw new BadRequestException("Invalid session");
         }
 
-        if (twoFactorOTPService.verifyTwoFactorOTP(twoFactorOTP, otp)) {
-            AuthResponse res = new AuthResponse();
-            res.setAccessToken(twoFactorOTP.getToken());
-            res.setStatus(true);
-            res.setMessage("Two factor auth verified successfully");
-            res.setTwoFactorAuthEnabled(true);
+        twoFactorOTPService.verifyTwoFactorOTP(twoFactorOTP, otp);
+        twoFactorOTPService.deleteTwoFactorOTP(twoFactorOTP);
 
-            twoFactorOTPService.deleteTwoFactorOTP(twoFactorOTP);
-            return res;
-        }
-        throw new RuntimeException("Invalid OTP");
+        AuthResponse res = new AuthResponse();
+        res.setAccessToken(createToken(twoFactorOTP.getUser()));
+        res.setStatus(true);
+        res.setMessage("Two factor auth verified successfully");
+        res.setTwoFactorAuthEnabled(true);
+        return res;
+    }
+
+    private String createToken(User user) {
+        String roles = user.getRoles().stream()
+                .map(role -> role.getCode().name())
+                .collect(Collectors.joining(","));
+        return jwtService.generateToken(user.getEmail(), roles);
     }
 }

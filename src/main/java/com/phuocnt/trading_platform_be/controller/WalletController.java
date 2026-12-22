@@ -33,9 +33,9 @@ public class WalletController {
     }
 
     @PostMapping("/deposit")
-    public ResponseEntity<ApiEnvelope> deposit(@AuthenticationPrincipal Jwt jwt,@RequestParam BigDecimal amount) {
+    public ResponseEntity<ApiEnvelope<WalletResponse>> deposit(@AuthenticationPrincipal Jwt jwt,@RequestParam BigDecimal amount) {
         User user = userService.findByEmail(jwt.getSubject());
-        return ResponseEntity.ok(ApiEnvelope.success(walletService.deposit(user.getId(), amount)));
+        return ResponseEntity.ok(ApiEnvelope.success(WalletMapper.toWalletResponse(walletService.deposit(user.getId(), amount))));
     }
 
     @PostMapping("/withdraw")

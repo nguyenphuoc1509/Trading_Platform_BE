@@ -2,22 +2,21 @@ package com.phuocnt.trading_platform_be.mapper;
 
 import com.phuocnt.trading_platform_be.dto.response.PortfolioItemResponse;
 import com.phuocnt.trading_platform_be.dto.response.PortfolioResponse;
+import com.phuocnt.trading_platform_be.entity.Coin;
 import com.phuocnt.trading_platform_be.entity.Portfolio;
 import com.phuocnt.trading_platform_be.entity.PortfolioItem;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.phuocnt.trading_platform_be.mapper.MapperUtils.*;
 
 public class PortfolioMapper {
 
-    public static PortfolioItemResponse toPortfolioItemResponse(PortfolioItem item) {
-        BigDecimal currentPrice = item.getCoin() != null && item.getCoin().getCurrentPrice() != null
-                ? BigDecimal.valueOf(item.getCoin().getCurrentPrice())
-                : BigDecimal.ZERO;
+    public static PortfolioItemResponse toPortfolioItemResponse(PortfolioItem item, BigDecimal currentPrice) {
 
         BigDecimal quantity = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
 
@@ -39,18 +38,19 @@ public class PortfolioMapper {
                 .itemId(item.getId())
                 .coin(CoinMapper.toCoinSummary(item.getCoin()))
                 .quantity(fmt8(quantity))
-                .avgBuyPrice(fmt4(avgBuyPrice))
-                .currentPrice(fmt4(currentPrice))
+                .avgBuyPrice(fmtPrice(avgBuyPrice))
+                .currentPrice(fmtPrice(currentPrice))
                 .currentValue(fmt4(currentValue))
                 .pnl(fmt4(pnl))
                 .pnlPercentage(fmt2(pnlPercentage))
-                .isProfitable(pnlPercentage.compareTo(BigDecimal.ZERO) > 0)
+                .profitable(pnlPercentage.compareTo(BigDecimal.ZERO) > 0)
                 .build();
     }
 
-    public static PortfolioResponse toPortfolioResponse(Portfolio portfolio, List<PortfolioItem> items) {
+    public static PortfolioResponse toPortfolioResponse(Portfolio portfolio, List<PortfolioItem> items,
+                                                        Function<Coin, BigDecimal> priceOf) {
         List<PortfolioItemResponse> itemResponses = items.stream()
-                .map(PortfolioMapper::toPortfolioItemResponse)
+                .map(item -> toPortfolioItemResponse(item, priceOf.apply(item.getCoin())))
                 .collect(Collectors.toList());
 
         BigDecimal totalPnl = itemResponses.stream()
@@ -68,8 +68,10 @@ public class PortfolioMapper {
                     .setScale(2, RoundingMode.HALF_UP);
         }
 
-        BigDecimal totalValue = portfolio.getTotalValue() != null
-                ? portfolio.getTotalValue() : BigDecimal.ZERO;
+        // Summed from the same prices as the items, so the total always matches the list
+        BigDecimal totalValue = itemResponses.stream()
+                .map(i -> new BigDecimal(i.getCurrentValue()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return PortfolioResponse.builder()
                 .totalValue(fmt4(totalValue))

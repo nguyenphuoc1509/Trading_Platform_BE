@@ -3,12 +3,12 @@ package com.phuocnt.trading_platform_be.service.impl;
 import com.phuocnt.trading_platform_be.entity.TwoFactorOTP;
 import com.phuocnt.trading_platform_be.entity.User;
 import com.phuocnt.trading_platform_be.repository.TwoFactorOTPRepository;
+import com.phuocnt.trading_platform_be.service.OtpGuard;
 import com.phuocnt.trading_platform_be.service.TwoFactorOTPService;
 import com.phuocnt.trading_platform_be.utils.OtpUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,7 +19,14 @@ public class TwoFactorOTPServiceImpl implements TwoFactorOTPService {
     private TwoFactorOTPRepository twoFactorOTPRepository;
 
     @Override
-    public TwoFactorOTP createTwoFactorOTP(User user, String otpCode, String token) {
+    public TwoFactorOTP createTwoFactorOTP(User user, String otpCode) {
+        int attempts = 0;
+        TwoFactorOTP oldOtp = twoFactorOTPRepository.findByUserId(user.getId());
+        if (oldOtp != null) {
+            attempts = OtpGuard.attemptsToCarryOver(oldOtp.getAttempts(), oldOtp.getExpiredAt());
+            twoFactorOTPRepository.delete(oldOtp);
+        }
+
         UUID uuid = UUID.randomUUID();
 
         String id = uuid.toString();
@@ -28,7 +35,7 @@ public class TwoFactorOTPServiceImpl implements TwoFactorOTPService {
         twoFactorOTP.setId(id);
         twoFactorOTP.setOtp(otpCode);
         twoFactorOTP.setUser(user);
-        twoFactorOTP.setToken(token);
+        twoFactorOTP.setAttempts(attempts);
         twoFactorOTP.setExpiredAt(OtpUtils.generateExpiredAt());
         return twoFactorOTPRepository.save(twoFactorOTP);
     }
@@ -45,11 +52,9 @@ public class TwoFactorOTPServiceImpl implements TwoFactorOTPService {
     }
 
     @Override
-    public boolean verifyTwoFactorOTP(TwoFactorOTP twoFactorOTP, String otpCode) {
-        if (twoFactorOTP.getExpiredAt().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("OTP has expired");
-        }
-        return twoFactorOTP.getOtp().equals(otpCode);
+    public void verifyTwoFactorOTP(TwoFactorOTP twoFactorOTP, String otpCode) {
+        OtpGuard.verify(twoFactorOTP.getOtp(), otpCode, twoFactorOTP.getExpiredAt(),
+                max -> twoFactorOTPRepository.useAttempt(twoFactorOTP.getId(), max));
     }
 
     @Override

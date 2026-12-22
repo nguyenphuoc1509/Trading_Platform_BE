@@ -7,6 +7,6 @@ public class AuthResponse {
     private String accessToken;
     private boolean status;
     private String message;
-    private boolean isTwoFactorAuthEnabled;
+    private boolean twoFactorAuthEnabled;
     private String session;
 }

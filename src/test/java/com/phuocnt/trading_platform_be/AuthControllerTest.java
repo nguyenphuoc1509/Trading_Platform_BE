@@ -109,7 +109,7 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(false));
+                .andExpect(jsonPath("$.code").value("-1"));
     }
 
     @Test
@@ -183,8 +183,8 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(false))
-                .andExpect(jsonPath("$.message").value(containsString("incorrect")));
+                .andExpect(jsonPath("$.code").value("-1"))
+                .andExpect(jsonPath("$.data").value(containsString("incorrect")));
     }
 
     @Test
@@ -200,7 +200,7 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(false));
+                .andExpect(jsonPath("$.code").value("-1"));
     }
 
     // ===================== USER PROFILE =====================
@@ -228,8 +228,8 @@ class AuthControllerTest {
         mockMvc.perform(get("/user/profile")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value(TEST_EMAIL))
-                .andExpect(jsonPath("$.password").doesNotExist()); // password không được lộ
+                .andExpect(jsonPath("$.data.email").value(TEST_EMAIL))
+                .andExpect(jsonPath("$.data.password").doesNotExist()); // password không được lộ
     }
 
     @Test
@@ -305,7 +305,7 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(verifyReq)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("Wrong")));
+                .andExpect(jsonPath("$.data").value(containsString("Wrong")));
     }
 
     @RegisterExtension

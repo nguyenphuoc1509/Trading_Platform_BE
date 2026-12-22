@@ -8,6 +8,8 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uk_portfolio_item_portfolio_coin", columnNames = {"portfolio_id", "coin_id"}))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -27,6 +29,6 @@ public class PortfolioItem {
     @Column(precision = 19, scale = 8)
     private BigDecimal quantity = BigDecimal.ZERO;
 
-    @Column(precision = 19, scale = 4)
+    @Column(precision = 24, scale = 8)
     private BigDecimal avgBuyPrice = BigDecimal.ZERO;
 }

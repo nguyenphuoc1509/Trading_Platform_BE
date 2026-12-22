@@ -23,7 +23,10 @@ public class CoinCacheService {
 
     private static final Duration COIN_LIST_TTL = Duration.ofMinutes(5);
     private static final String KEY_COIN_LIST = "coins:list:page.";
-    private static final String KEY_COIN_PRICE = "coins:price:";
+    // Without an expiry a dead stream would freeze the price, and orders would fill at it.
+    // New prefix: keys written by older versions never expire and must not be read.
+    private static final Duration PRICE_TTL = Duration.ofSeconds(60);
+    private static final String KEY_COIN_PRICE = "coins:live-price:";
 
     // circuit breaker
     private boolean redisAvailable = true;
@@ -93,7 +96,7 @@ public class CoinCacheService {
     public void savePrice(String coinId, String price) {
         if (!isRedisAvailable()) return;
         try {
-            redisTemplate.opsForValue().set(KEY_COIN_PRICE + coinId, price);
+            redisTemplate.opsForValue().set(KEY_COIN_PRICE + coinId, price, PRICE_TTL);
             redisAvailable = true;
         } catch (Exception e) {
             markRedisDown("savePrice:" + coinId, e);

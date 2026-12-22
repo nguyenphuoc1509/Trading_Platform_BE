@@ -8,6 +8,7 @@ import com.phuocnt.trading_platform_be.entity.User;
 import com.phuocnt.trading_platform_be.mapper.PortfolioMapper;
 import com.phuocnt.trading_platform_be.repository.PortfolioItemRepository;
 import com.phuocnt.trading_platform_be.service.PortfolioService;
+import com.phuocnt.trading_platform_be.service.PriceService;
 import com.phuocnt.trading_platform_be.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,7 @@ public class PortfolioController {
     private final PortfolioService portfolioService;
     private final PortfolioItemRepository portfolioItemRepository;
     private final UserService userService;
+    private final PriceService priceService;
 
     // return portfolio + items + pnl
     @GetMapping
@@ -36,6 +38,6 @@ public class PortfolioController {
         Portfolio portfolio = portfolioService.getPortfolio(user);
         List<PortfolioItem> items = portfolioItemRepository.findByPortfolio(portfolio);
         return ResponseEntity.ok(ApiEnvelope.success(
-                PortfolioMapper.toPortfolioResponse(portfolio, items)));
+                PortfolioMapper.toPortfolioResponse(portfolio, items, priceService::getDisplayPrice)));
     }
 }

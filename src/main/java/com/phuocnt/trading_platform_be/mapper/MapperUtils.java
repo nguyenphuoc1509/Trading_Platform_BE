@@ -30,6 +30,13 @@ public class MapperUtils {
         return val.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
+    // Price → String with 4 to 8 decimals, so coins worth a fraction of a cent do not show as 0
+    public static String fmtPrice(BigDecimal val) {
+        if (val == null) return null;
+        BigDecimal rounded = val.setScale(8, RoundingMode.HALF_UP).stripTrailingZeros();
+        return rounded.setScale(Math.max(4, rounded.scale())).toPlainString();
+    }
+
     // Double → String 8
     public static String fmtDouble8(Double val) {
         if (val == null) return null;

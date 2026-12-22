@@ -20,7 +20,7 @@ public class CoinSyncScheduler {
     private final CoinService coinService;
     private final CoinCacheService coinCacheService;
 
-    @Scheduled(initialDelay = 0, fixedDelay = 86_400_000) // 15 phút
+    @Scheduled(initialDelay = 0, fixedDelay = 86_400_000) // 24 giờ
     public void syncCoinMetadata() {
         try {
             log.info("[Scheduler] Starting coin metadata sync from CoinGecko...");

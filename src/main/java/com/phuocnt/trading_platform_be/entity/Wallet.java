@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Wallet {
+    public static final int MONEY_SCALE = 4;
+
     @Id
     @GeneratedValue( strategy = GenerationType.IDENTITY)
     private Long id;

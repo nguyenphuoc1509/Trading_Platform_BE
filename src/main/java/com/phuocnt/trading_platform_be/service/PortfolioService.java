@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 public interface PortfolioService {
     Portfolio getPortfolio(User user);
     void addCoinToPortfolio(User user, Coin coin, BigDecimal quantity, BigDecimal price);
-    void validateSellQuantity(User user, Coin coin, BigDecimal quantity);
-    void removeCoinFromPortfolio(User user, Coin coin, BigDecimal quantity);
-    void restoreCoinToPortfolio(User user, Coin coin, BigDecimal quantity);
+    /** Returns the average buy price of the removed coins. */
+    BigDecimal removeCoinFromPortfolio(User user, Coin coin, BigDecimal quantity);
+    void restoreCoinToPortfolio(User user, Coin coin, BigDecimal quantity, BigDecimal avgBuyPrice);
 }

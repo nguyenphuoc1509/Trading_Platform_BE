@@ -30,4 +30,7 @@ public class VerificationCode {
     private VerificationType verificationType;
 
     private LocalDateTime expiredAt;
+
+    // Null on rows created before this column existed
+    private Integer attempts = 0;
 }

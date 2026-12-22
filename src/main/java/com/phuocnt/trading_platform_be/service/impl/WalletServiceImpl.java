@@ -15,7 +15,11 @@ import com.phuocnt.trading_platform_be.service.WalletService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,60 +29,87 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WalletServiceImpl implements WalletService {
 
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000");
+
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository transactionRepository;
     private final UserRepository userRepository;
+    private final PlatformTransactionManager transactionManager;
 
     @Override
     public Wallet getWalletByUserId(Long userId) {
         return walletRepository.findByUserId(userId)
-                .orElseGet(() -> createWallet(userId));
+                .orElseGet(() -> {
+                    createWallet(userId);
+                    return walletRepository.findByUserId(userId)
+                            .orElseThrow(() -> new NotFoundException("Wallet not found for userId: " + userId));
+                });
     }
 
-    private Wallet createWallet(Long userId) {
+    // Own transaction: losing the race to another request must not break the caller's transaction
+    private void createWallet(Long userId) {
+        TransactionTemplate newTransaction = new TransactionTemplate(transactionManager);
+        newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new NotFoundException("User not found"));
-            Wallet wallet = new Wallet();
-            wallet.setUser(user);
-            wallet.setBalance(BigDecimal.ZERO);
-            wallet.setAvailableBalance(BigDecimal.ZERO);
-            wallet.setLockedBalance(BigDecimal.ZERO);
-            return walletRepository.save(wallet);
-        } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            log.warn("[Wallet] Race condition detected for userId {} - fetching existing wallet", userId);
-            return walletRepository.findByUserId(userId)
-                    .orElseThrow(() -> new NotFoundException("Wallet not found after duplicate insert for userId: " + userId));
+            newTransaction.executeWithoutResult(status -> {
+                Wallet wallet = new Wallet();
+                wallet.setUser(userRepository.findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found")));
+                wallet.setBalance(BigDecimal.ZERO);
+                walletRepository.saveAndFlush(wallet);
+            });
+        } catch (DataIntegrityViolationException e) {
+            log.debug("[Wallet] Already created by another request for userId {}", userId);
         }
+    }
+
+    @Override
+    @Transactional
+    public Wallet lockWallet(Long userId) {
+        return getWalletByUserIdForUpdateOrCreate(userId);
     }
 
     @Override
     @Transactional
     public Wallet deposit(Long userId, BigDecimal amount) {
-        validatePositiveAmount(amount, "Deposit amount must be positive");
-
-        Wallet wallet = getWalletByUserIdForUpdateOrCreate(userId);
-        wallet.creditAvailable(amount);
-        walletRepository.save(wallet);
-
-        saveTransaction(wallet, amount, TransactionType.DEPOSIT, "Deposit");
-        return wallet;
+        validateUserAmount(amount, "Deposit amount must be positive");
+        return credit(userId, amount, TransactionType.DEPOSIT, "Deposit");
     }
 
     @Override
     @Transactional
     public Wallet withdraw(Long userId, BigDecimal amount) {
-        validatePositiveAmount(amount, "Withdraw amount must be positive");
+        validateUserAmount(amount, "Withdraw amount must be positive");
+        return debit(userId, amount, TransactionType.WITHDRAWAL, "Manual withdrawal");
+    }
+
+    @Override
+    @Transactional
+    public Wallet credit(Long userId, BigDecimal amount, TransactionType type, String purpose) {
+        validatePositiveAmount(amount, "Amount must be positive");
+
+        Wallet wallet = getWalletByUserIdForUpdateOrCreate(userId);
+        wallet.creditAvailable(amount);
+        walletRepository.save(wallet);
+
+        saveTransaction(wallet, amount, type, purpose);
+        return wallet;
+    }
+
+    @Override
+    @Transactional
+    public Wallet debit(Long userId, BigDecimal amount, TransactionType type, String purpose) {
+        validatePositiveAmount(amount, "Amount must be positive");
 
         Wallet wallet = getWalletByUserIdForUpdateOrCreate(userId);
         try {
             wallet.debitAvailable(amount);
         } catch (IllegalStateException e) {
-            throw new InsufficientBalanceException("Insufficient available balance");
+            throw insufficientAvailable(wallet, amount);
         }
         walletRepository.save(wallet);
 
-        saveTransaction(wallet, amount.negate(), TransactionType.WITHDRAWAL, "Manual withdrawal");
+        saveTransaction(wallet, amount.negate(), type, purpose);
         return wallet;
     }
 
@@ -91,7 +122,7 @@ public class WalletServiceImpl implements WalletService {
         try {
             wallet.lock(amount);
         } catch (IllegalStateException e) {
-            throw new InsufficientBalanceException("Insufficient available balance");
+            throw insufficientAvailable(wallet, amount);
         }
         walletRepository.save(wallet);
 
@@ -112,13 +143,14 @@ public class WalletServiceImpl implements WalletService {
         }
         walletRepository.save(wallet);
 
-        saveTransaction(wallet, amount, TransactionType.DEPOSIT, purpose);
+        // Reverses the BUY debit recorded by lockBalance, so history adds up to the available balance
+        saveTransaction(wallet, amount, TransactionType.BUY, purpose);
         return wallet;
     }
 
     @Override
     @Transactional
-    public Wallet consumeLockedBalance(Long userId, BigDecimal amount, String purpose) {
+    public Wallet consumeLockedBalance(Long userId, BigDecimal amount) {
         validatePositiveAmount(amount, "Consume locked amount must be positive");
 
         Wallet wallet = getWalletByUserIdForUpdateOrCreate(userId);
@@ -127,10 +159,7 @@ public class WalletServiceImpl implements WalletService {
         } catch (IllegalStateException e) {
             throw new InsufficientBalanceException("Insufficient locked balance");
         }
-        walletRepository.save(wallet);
-
-        saveTransaction(wallet, amount.negate(), TransactionType.BUY, purpose);
-        return wallet;
+        return walletRepository.save(wallet);
     }
 
     @Override
@@ -146,6 +175,22 @@ public class WalletServiceImpl implements WalletService {
                     return walletRepository.findByUserIdForUpdate(userId)
                             .orElseThrow(() -> new NotFoundException("Wallet not found for userId: " + userId));
                 });
+    }
+
+    private InsufficientBalanceException insufficientAvailable(Wallet wallet, BigDecimal amount) {
+        return new InsufficientBalanceException("Insufficient balance. Need: $" + amount.toPlainString()
+                + ", available: $" + wallet.getAvailableBalance().toPlainString());
+    }
+
+    // Amounts typed by a user: anything finer than the column scale would be rounded silently
+    private void validateUserAmount(BigDecimal amount, String message) {
+        validatePositiveAmount(amount, message);
+        if (amount.stripTrailingZeros().scale() > Wallet.MONEY_SCALE) {
+            throw new BadRequestException("Amount can have at most " + Wallet.MONEY_SCALE + " decimal places");
+        }
+        if (amount.compareTo(MAX_AMOUNT) > 0) {
+            throw new BadRequestException("Amount must not exceed " + MAX_AMOUNT.toPlainString());
+        }
     }
 
     private void validatePositiveAmount(BigDecimal amount, String message) {

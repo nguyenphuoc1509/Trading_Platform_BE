@@ -78,6 +78,7 @@ The app reads configuration from environment variables and `.env` through `sprin
 | `REDIS_PORT` | `6379` | Redis port |
 | `REDIS_PASSWORD` | empty | Redis password |
 | `COINGECKO_BASE_URL` | `https://api.coingecko.com/api/v3` | CoinGecko API base URL |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Comma-separated frontend addresses |
 | `BINANCE_STREAM_ENABLED` | `true` | Enable Binance WebSocket stream |
 
 Example `.env`:
@@ -220,7 +221,7 @@ Wallet response includes:
 | `POST` | `/api/orders/buy` | Place a market or limit buy order |
 | `POST` | `/api/orders/sell` | Place a market or limit sell order |
 | `DELETE` | `/api/orders/{orderId}/cancel` | Cancel a pending order |
-| `GET` | `/api/orders` | Get order history |
+| `GET` | `/api/orders?page={page}&size={size}` | Get order history, newest first (default page 0, size 100, max 200) |
 | `GET` | `/api/orders/pending` | Get pending orders |
 
 Market order request:
@@ -270,6 +271,7 @@ Limit order request:
 - Limit buy locks `limitPrice * quantity` when the order is placed.
 - Cancelling a pending limit buy unlocks the reserved amount.
 - Executing a pending limit buy consumes locked funds and refunds any difference when the executed price is lower than the limit price.
+- Orders are only filled at a price less than 60 seconds old (`trading.price.max-age`). Without one, market orders are rejected and limit orders wait.
 - Limit buy execution does not debit `availableBalance` again because funds were already locked at placement time.
 
 ## WebSocket
@@ -293,11 +295,13 @@ Simple broker topic prefix:
 /topic
 ```
 
-Subscribe request example:
+Request the current price of one coin (the reply goes only to the sender, on `/user/queue/prices`):
 
 ```text
 SEND /app/subscribe/bitcoin
 ```
+
+Clients may only send to `/app/**` and subscribe to `/topic/**` and `/user/queue/**`. Anything else is dropped.
 
 Clients can subscribe to server-published topics under `/topic`, depending on the current `PricePublisher` implementation.
 

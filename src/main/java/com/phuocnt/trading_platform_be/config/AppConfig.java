@@ -37,6 +37,9 @@ public class AppConfig {
     @Value("${jwt.secret-key}")
     private String secretKey;
 
+    @Value("${app.cors.allowed-origins}")
+    private List<String> allowedOrigins;
+
     // Chain 1: Public endpoints
     @Bean
     @Order(1)
@@ -86,10 +89,7 @@ public class AppConfig {
 
     private CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(
-                "http://localhost:3000",
-                "http://localhost:5173"
-        ));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

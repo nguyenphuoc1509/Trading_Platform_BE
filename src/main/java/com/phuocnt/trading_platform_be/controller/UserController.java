@@ -5,6 +5,7 @@ import com.phuocnt.trading_platform_be.dto.response.UserProfileResponse;
 import com.phuocnt.trading_platform_be.entity.User;
 import com.phuocnt.trading_platform_be.entity.VerificationCode;
 import com.phuocnt.trading_platform_be.enums.VerificationType;
+import com.phuocnt.trading_platform_be.exception.BadRequestException;
 import com.phuocnt.trading_platform_be.mapper.UserMapper;
 import com.phuocnt.trading_platform_be.service.EmailService;
 import com.phuocnt.trading_platform_be.service.UserService;
@@ -45,42 +46,32 @@ public class UserController {
 
         User user = userService.findByEmail(jwt.getSubject());
 
-        VerificationCode verificationCode = verificationCodeService
-                .getVerificationCodeByUserId(user.getId());
-
-        if (verificationCode == null) {
-            verificationCode = verificationCodeService.sendVerificationCode(user, verificationType);
+        if (verificationType != VerificationType.EMAIL) {
+            throw new BadRequestException("Only EMAIL verification is supported");
         }
-        if (verificationType.equals(VerificationType.EMAIL)) {
-            emailService.senVerificationOtpEmail(user.getEmail(), verificationCode.getOtp());
-        }
+        VerificationCode verificationCode = verificationCodeService.sendVerificationCode(user, verificationType);
+        emailService.senVerificationOtpEmail(user.getEmail(), verificationCode.getOtp());
         return ResponseEntity.ok(ApiEnvelope.success("Verification OTP sent successfully"));
     }
 
     @PatchMapping("/enable-two-factor/verify-otp/{otp}")
     public ResponseEntity<ApiEnvelope<UserProfileResponse>> enableTwoFactorAuthentication(
             @PathVariable String otp,
-            @AuthenticationPrincipal Jwt jwt) throws Exception {
+            @AuthenticationPrincipal Jwt jwt) {
 
         User user = userService.findByEmail(jwt.getSubject());
 
         VerificationCode verificationCode = verificationCodeService
                 .getVerificationCodeByUserId(user.getId());
 
-        if (verificationCode.getExpiredAt().isBefore(java.time.LocalDateTime.now())) {
-            throw new RuntimeException("OTP has expired");
+        if (verificationCode == null) {
+            throw new BadRequestException("Please request a verification code first");
         }
 
-        String sendTo = verificationCode.getVerificationType()
-                .equals(VerificationType.EMAIL)
-                ? verificationCode.getEmail()
-                : verificationCode.getPhone();
-
-        if (!verificationCode.getOtp().equals(otp)) {
-            throw new Exception("Wrong OTP");
-        }
+        verificationCodeService.verifyOtp(verificationCode, otp);
         userService.enableTwoFactorAuthentication(
-                verificationCode.getVerificationType(), sendTo, user);
+                verificationCode.getVerificationType(), verificationCode.getEmail(), user);
+        verificationCodeService.deleteVerificationCode(verificationCode);
 
         User updatedUser = userService.findByEmail(jwt.getSubject());
 

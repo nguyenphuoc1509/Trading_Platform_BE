@@ -40,7 +40,7 @@ public class CoinController {
 
     @GetMapping("{coinId}/klines")
     public ResponseEntity<ApiEnvelope<List<KlineResponse>>> getKlines(@PathVariable String coinId,
-                                                                      @RequestParam(defaultValue = "1") String interval,
+                                                                      @RequestParam(defaultValue = "1h") String interval,
                                                                       @RequestParam(defaultValue = "100") int limit) {
         return ResponseEntity.ok(ApiEnvelope.success(coinService.getKlines(coinId, interval, limit)));
     }

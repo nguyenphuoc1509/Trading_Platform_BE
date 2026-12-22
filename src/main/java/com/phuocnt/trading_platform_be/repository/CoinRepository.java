@@ -16,7 +16,7 @@ public interface CoinRepository extends JpaRepository<Coin, String> {
             price_change24h, price_change_percentage24h, market_cap_change24h,
             market_cap_change_percentage24h, circulating_supply, total_supply,
             max_supply, ath, ath_change_percentage, ath_date, atl,
-            atl_change_percentage, atl_date, last_updated)
+            atl_change_percentage, atl_date, last_updated, price_fetched_at)
         VALUES (:#{#c.id}, :#{#c.symbol}, :#{#c.name}, :#{#c.image},
             :#{#c.currentPrice}, :#{#c.marketCap}, :#{#c.marketCapRank},
             :#{#c.fullyDilutedValuation}, :#{#c.totalVolume}, :#{#c.high24h},
@@ -24,7 +24,8 @@ public interface CoinRepository extends JpaRepository<Coin, String> {
             :#{#c.marketCapChange24h}, :#{#c.marketCapChangePercentage24h},
             :#{#c.circulatingSupply}, :#{#c.totalSupply}, :#{#c.maxSupply},
             :#{#c.ath}, :#{#c.athChangePercentage}, :#{#c.athDate},
-            :#{#c.atl}, :#{#c.atlChangePercentage}, :#{#c.atlDate}, :#{#c.lastUpdated})
+            :#{#c.atl}, :#{#c.atlChangePercentage}, :#{#c.atlDate}, :#{#c.lastUpdated},
+            :fetchedAt)
         ON DUPLICATE KEY UPDATE
             current_price = VALUES(current_price),
             market_cap = VALUES(market_cap),
@@ -34,7 +35,8 @@ public interface CoinRepository extends JpaRepository<Coin, String> {
             low24h = VALUES(low24h),
             price_change24h = VALUES(price_change24h),
             price_change_percentage24h = VALUES(price_change_percentage24h),
-            last_updated = VALUES(last_updated)
+            last_updated = VALUES(last_updated),
+            price_fetched_at = VALUES(price_fetched_at)
         """, nativeQuery = true)
-    void upsert(@Param("c") Coin coin);
+    void upsert(@Param("c") Coin coin, @Param("fetchedAt") long fetchedAt);
 }

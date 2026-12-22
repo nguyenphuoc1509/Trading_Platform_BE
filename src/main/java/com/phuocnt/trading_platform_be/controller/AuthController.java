@@ -1,7 +1,10 @@
 package com.phuocnt.trading_platform_be.controller;
 
 import com.phuocnt.trading_platform_be.dto.request.ForgotPasswordTokenRequest;
+import com.phuocnt.trading_platform_be.dto.request.LoginRequest;
 import com.phuocnt.trading_platform_be.dto.request.RegisterRequest;
+import com.phuocnt.trading_platform_be.exception.BadRequestException;
+import jakarta.validation.Valid;
 import com.phuocnt.trading_platform_be.dto.request.ResetPasswordRequest;
 import com.phuocnt.trading_platform_be.dto.response.ApiResponse;
 import com.phuocnt.trading_platform_be.dto.response.AuthResponse;
@@ -12,16 +15,12 @@ import com.phuocnt.trading_platform_be.service.AuthService;
 import com.phuocnt.trading_platform_be.service.EmailService;
 import com.phuocnt.trading_platform_be.service.ForgotPasswordService;
 import com.phuocnt.trading_platform_be.service.UserService;
-import com.phuocnt.trading_platform_be.utils.OtpUtils;
 import jakarta.mail.MessagingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/auth")
@@ -40,13 +39,13 @@ public class AuthController {
     private EmailService emailService;
 
     @PostMapping("/signup")
-    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest req) {
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
         return new ResponseEntity<>(authService.register(req), HttpStatus.CREATED);
     }
 
     @PostMapping("/signin")
-    public ResponseEntity<AuthResponse> login(@RequestBody Map<String, String> loginRequest) throws MessagingException {
-        return ResponseEntity.ok(authService.login(loginRequest.get("email"), loginRequest.get("password")));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest loginRequest) throws MessagingException {
+        return ResponseEntity.ok(authService.login(loginRequest.getEmail(), loginRequest.getPassword()));
     }
 
     @PostMapping("/two-factor/otp/{otp}")
@@ -55,22 +54,15 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password/send-otp")
-    public ResponseEntity<AuthResponse> sendPasswordOtp(@RequestBody ForgotPasswordTokenRequest req)
+    public ResponseEntity<AuthResponse> sendPasswordOtp(@Valid @RequestBody ForgotPasswordTokenRequest req)
             throws MessagingException {
+        if (req.getVerificationType() != VerificationType.EMAIL) {
+            throw new BadRequestException("Only EMAIL verification is supported");
+        }
         User user = userService.findByEmail(req.getSendTo());
-        String otp = OtpUtils.generateOtp();
-        UUID uuid = UUID.randomUUID();
-        String id = uuid.toString();
+        ForgotPassword forgotPassword = forgotPasswordService.createToken(user, req.getVerificationType());
+        emailService.senVerificationOtpEmail(user.getEmail(), forgotPassword.getOtp());
 
-        ForgotPassword forgotPassword = forgotPasswordService.findByUserId(user.getId());
-
-        if (forgotPassword == null) {
-            forgotPassword = forgotPasswordService.createToken(user, id, otp, req.getVerificationType(),req.getSendTo());
-        }
-
-        if (req.getVerificationType().equals(VerificationType.EMAIL)) {
-            emailService.senVerificationOtpEmail(user.getEmail(), forgotPassword.getOtp());
-        }
         AuthResponse res = new AuthResponse();
         res.setSession(forgotPassword.getId());
         res.setMessage("Otp reset password sent successfully");
@@ -81,23 +73,15 @@ public class AuthController {
     @PostMapping("/reset-password/verify-otp")
     public ResponseEntity<ApiResponse> verifyPasswordOtp(
             @RequestParam String id,
-            @RequestBody ResetPasswordRequest req) {
+            @Valid @RequestBody ResetPasswordRequest req) {
 
         ForgotPassword forgotPassword = forgotPasswordService.findById(id);
 
         if (forgotPassword == null) {
-            throw new RuntimeException("Invalid reset password session");
+            throw new BadRequestException("Invalid reset password session");
         }
 
-        if (forgotPassword.getExpiredAt().isBefore(LocalDateTime.now())) {
-            forgotPasswordService.deleteToken(forgotPassword);
-            throw new RuntimeException("OTP has expired");
-        }
-
-        if (!forgotPassword.getOtp().equals(req.getOtp())) {
-            throw new RuntimeException("Wrong OTP");
-        }
-
+        forgotPasswordService.verifyOtp(forgotPassword, req.getOtp());
         userService.updatePassword(forgotPassword.getUser(), req.getPassword());
         forgotPasswordService.deleteToken(forgotPassword);
 

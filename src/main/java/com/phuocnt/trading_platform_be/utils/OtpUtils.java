@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 public class OtpUtils {
 
+    public static final int OTP_VALID_MINUTES = 5;
+
     public static String generateOtp() {
         int otpLength = 6;
         SecureRandom random = new SecureRandom(); // fix luôn lỗi số 4
@@ -16,6 +18,6 @@ public class OtpUtils {
     }
 
     public static LocalDateTime generateExpiredAt() {
-        return LocalDateTime.now().plusMinutes(5); // OTP hết hạn sau 5 phút
+        return LocalDateTime.now().plusMinutes(OTP_VALID_MINUTES); // OTP hết hạn sau 5 phút
     }
 }

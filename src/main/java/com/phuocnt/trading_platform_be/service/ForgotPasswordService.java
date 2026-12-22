@@ -7,8 +7,9 @@ import com.phuocnt.trading_platform_be.enums.VerificationType;
 import java.util.Optional;
 
 public interface ForgotPasswordService {
-    ForgotPassword createToken(User user, String id, String otp, VerificationType verificationType, String sendTo);
+    /** Replaces any earlier code with a new one. */
+    ForgotPassword createToken(User user, VerificationType verificationType);
+    void verifyOtp(ForgotPassword forgotPassword, String otp);
     ForgotPassword findById(String id);
-    ForgotPassword findByUserId(Long userId);
     void deleteToken(ForgotPassword forgotPassword);
 }

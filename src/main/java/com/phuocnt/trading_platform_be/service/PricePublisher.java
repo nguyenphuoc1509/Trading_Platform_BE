@@ -8,8 +8,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
+import static com.phuocnt.trading_platform_be.mapper.MapperUtils.fmt8;
 import static com.phuocnt.trading_platform_be.mapper.MapperUtils.fmtDouble4;
 import static com.phuocnt.trading_platform_be.mapper.MapperUtils.fmtDouble8;
 
@@ -52,19 +54,15 @@ public class PricePublisher {
     }
 
 
-    public void broadcastSinglePrice(Coin coin) {
-        if (coin == null) return;
-        PriceMessage msg = PriceMessage.builder()
+    public PriceMessage toPriceMessage(Coin coin, BigDecimal price) {
+        return PriceMessage.builder()
                 .type("PRICE_UPDATE")
                 .coinId(coin.getId())
                 .symbol(coin.getSymbol() != null ? coin.getSymbol().toUpperCase() : "")
                 .name(coin.getName())
-                .price(fmtDouble8(coin.getCurrentPrice()))
+                .price(fmt8(price))
                 .change24h(fmtDouble4(coin.getPriceChangePercentage24h()))
                 .timestamp(System.currentTimeMillis())
                 .build();
-
-        messagingTemplate.convertAndSend("/topic/prices", msg);
-        messagingTemplate.convertAndSend("/topic/prices/" + coin.getId(), msg);
     }
 }

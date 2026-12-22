@@ -52,11 +52,13 @@ public class OrderController {
         return ResponseEntity.ok(ApiEnvelope.success(OrderMapper.toOrderResponse(orderService.cancelOrder(user, orderId))));
     }
 
-    // GET /api/orders — get history orders
+    // GET /api/orders?page=0&size=100 — get history orders
     @GetMapping
-    public ResponseEntity<ApiEnvelope<List<OrderResponse>>> getOrders(@AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<ApiEnvelope<List<OrderResponse>>> getOrders(@AuthenticationPrincipal Jwt jwt,
+                                                                      @RequestParam(defaultValue = "0") int page,
+                                                                      @RequestParam(defaultValue = "100") int size) {
         User user = userService.findByEmail(jwt.getSubject());
-        return ResponseEntity.ok(ApiEnvelope.success(OrderMapper.toOrderResponseList(orderService.getOrdersByUser(user))));
+        return ResponseEntity.ok(ApiEnvelope.success(OrderMapper.toOrderResponseList(orderService.getOrdersByUser(user, page, size))));
     }
 
     // GET /api/orders/pending — get orders PENDING

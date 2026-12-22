@@ -1,5 +1,6 @@
 package com.phuocnt.trading_platform_be.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
@@ -98,4 +99,8 @@ public class Coin {
 
     @JsonProperty("price_low_24h")
     private Double priceLow24h;
+
+    // When we fetched current_price from CoinGecko (epoch millis)
+    @JsonIgnore
+    private Long priceFetchedAt;
 }

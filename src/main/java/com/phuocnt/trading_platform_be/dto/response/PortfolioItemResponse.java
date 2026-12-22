@@ -14,5 +14,5 @@ public class PortfolioItemResponse {
     private String currentValue;
     private String pnl;
     private String pnlPercentage;
-    private boolean isProfitable;
+    private boolean profitable;
 }
