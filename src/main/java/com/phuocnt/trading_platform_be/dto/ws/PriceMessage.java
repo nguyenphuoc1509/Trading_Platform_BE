@@ -20,7 +20,8 @@ public class PriceMessage {
     private String open24h;
     private String high24h;
     private String low24h;
-    private String volume24h;
+    private String volume24h;       // amount of the coin traded
+    private String quoteVolume24h;  // value traded, in USDT
     private String change24h;
 
     private Long timestamp;

@@ -288,6 +288,7 @@ public class ExchangeStreamService implements ApplicationRunner {
         String high24h = data.path("h").asText();
         String low24h = data.path("l").asText();
         String volume = data.path("v").asText();
+        String quoteVolume = data.path("q").asText();
         String change = data.path("P").asText();
 
         coinCacheService.savePrice(coinId, price);
@@ -305,6 +306,7 @@ public class ExchangeStreamService implements ApplicationRunner {
                 .high24h(high24h)
                 .low24h(low24h)
                 .volume24h(volume)
+                .quoteVolume24h(quoteVolume)
                 .change24h(change)
                 .timestamp(Instant.now().toEpochMilli())
                 .build();

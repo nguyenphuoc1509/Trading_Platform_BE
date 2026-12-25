@@ -18,7 +18,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/portfolio")
@@ -37,7 +40,11 @@ public class PortfolioController {
         User user = userService.findByEmail(jwt.getSubject());
         Portfolio portfolio = portfolioService.getPortfolio(user);
         List<PortfolioItem> items = portfolioItemRepository.findByPortfolio(portfolio);
+        Map<String, BigDecimal> freshPrices = priceService.getFreshPrices(
+                items.stream().map(PortfolioItem::getCoin).toList());
+
         return ResponseEntity.ok(ApiEnvelope.success(
-                PortfolioMapper.toPortfolioResponse(portfolio, items, priceService::getDisplayPrice)));
+                PortfolioMapper.toPortfolioResponse(portfolio, items, coin ->
+                        freshPrices.getOrDefault(coin.getId(), priceService.getDisplayPrice(coin)))));
     }
 }
